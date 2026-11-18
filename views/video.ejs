@@ -1,0 +1,10 @@
+<%- include('header.ejs') -%>
+
+<video controls autoplay style="width:98vw; height: 97vh;">
+    <% if (subtitleName) { %>
+        <track src="/video/<%= subtitleName %>" kind="subtitles" srclang="en" label="English" default>
+    <% } %>
+    
+    <source src="/video/<%= videoName %>">
+    Your TV does not support video playback.
+</video>

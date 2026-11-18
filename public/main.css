@@ -1,0 +1,15 @@
+@font-face {
+  font-family: myFont; /* set name */
+  src: url(GoogleSans.ttf); /* url of the font */
+}
+
+* {
+  font-size: medium;
+  font-family: myFont; /* use font */
+}
+
+::cue {
+  padding: 30px;
+  font-size: xx-large;
+  font-family: myFont; /* use font for subtitles */
+}

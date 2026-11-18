@@ -1,0 +1,56 @@
+<%- include('header.ejs') -%>
+
+<h1>🎬 My Video Server</h1>
+
+<h2>Watch</h2>
+
+<input
+  type="text"
+  id="videoSearch"
+  placeholder="Search videos..."
+  style="padding: 8px; width: 300px; margin-bottom: 12px;"
+>
+
+<ul id="watchList">
+  <% videoLinks.forEach(function(link) { %>
+    <li>
+      <a href="<%= link.href %>"><%= link.label %></a>
+    </li>
+  <% }); %>
+</ul>
+
+<h2>Download</h2>
+
+<ul id="downloadList">
+  <% downloadLinks.forEach(function(link) { %>
+    <li>
+      <a href="<%= link.href %>"><%= link.label %></a>
+    </li>
+  <% }); %>
+</ul>
+
+<script>
+  const searchInput = document.getElementById('videoSearch');
+
+  searchInput.addEventListener('input', function () {
+    const searchTerm = this.value.toLowerCase();
+
+    filterList('watchList', searchTerm);
+    filterList('downloadList', searchTerm);
+  });
+
+  function filterList(listId, searchTerm) {
+    const list = document.getElementById(listId);
+    const items = list.getElementsByTagName('li');
+
+    Array.from(items).forEach(function (item) {
+      const text = item.textContent.toLowerCase();
+
+      if (text.includes(searchTerm)) {
+        item.style.display = '';
+      } else {
+        item.style.display = 'none';
+      }
+    });
+  }
+</script>
