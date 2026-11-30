@@ -1,0 +1,212 @@
+<%- include('header.ejs') -%>
+
+    <% const sidecar=typeof subtitleName==='string' ? subtitleName.trim() : '' ; %>
+
+        <video-player>
+            <video-skin
+                style="display: block; width: 100%; aspect-ratio: 16 / 9; --media-controls-before-start: visible;">
+                <video id="movie" src="/video/<%= videoName %>"
+                    data-subtitle-url="<%= sidecar ? '/video/' + sidecar : '' %>" playsinline>
+                    <% if (/\.vtt$/i.test(sidecar.split(/[?#]/)[0])) { %>
+                        <track src="/video/<%= sidecar %>" kind="subtitles" srclang="en" label="English" default>
+                        <% } %>
+                </video>
+            </video-skin>
+        </video-player>
+
+        <label id="subtitle-picker" hidden>
+            Subtitles
+            <select id="subtitle-select"></select>
+        </label>
+
+        <script type="module" src="https://cdn.jsdelivr.net/npm/@videojs/cdn@10.5.0/video.js"></script>
+
+        <script type="module">
+            const video = document.querySelector('#movie');
+
+            const picker = document.querySelector('#subtitle-picker');
+            const select = document.querySelector('#subtitle-select');
+
+            function getSubtitleTracks() {
+                return Array.from(video.textTracks).filter(
+                    track => track.kind === 'subtitles' || track.kind === 'captions'
+                );
+            }
+
+            function refreshSubtitlePicker() {
+                const tracks = getSubtitleTracks();
+                const activeIndex = tracks.findIndex(track => track.mode === 'showing');
+
+                select.replaceChildren(
+                    new Option('Off', '-1'),
+                    ...tracks.map((track, index) => new Option(
+                        track.label || track.language || `Subtitle ${index + 1}`,
+                        String(index)
+                    ))
+                );
+
+                select.value = String(activeIndex);
+                picker.hidden = tracks.length === 0;
+            }
+
+            select.addEventListener('change', () => {
+                const selectedIndex = Number(select.value);
+
+                getSubtitleTracks().forEach((track, index) => {
+                    track.mode = index === selectedIndex ? 'showing' : 'disabled';
+                });
+            });
+
+            for (const event of ['addtrack', 'removetrack', 'change']) {
+                video.textTracks.addEventListener(event, refreshSubtitlePicker);
+            }
+
+            refreshSubtitlePicker();
+
+            function addVttTrack(vtt, { label, language, enabled = false }) {
+                const track = document.createElement('track');
+                track.kind = 'subtitles';
+                track.label = label;
+                track.srclang = language;
+                track.default = enabled;
+                track.src = URL.createObjectURL(new Blob([vtt], { type: 'text/vtt' }));
+                video.append(track);
+            }
+
+            function srtToVtt(srt) {
+                const body = srt
+                    .replace(/^\uFEFF/, '')
+                    .replace(/\r\n?/g, '\n')
+                    .replace(/^(\d{2,}:\d{2}:\d{2}),(\d{3})[ \t]+-->[ \t]+(\d{2,}:\d{2}:\d{2}),(\d{3})[ \t]*$/gm,
+                        '$1.$2 --> $3.$4');
+
+                return `WEBVTT\n\n${body}`;
+            }
+
+            function assToVtt(ass) {
+                function parseTime(value) {
+                    const match = /^(\d+):([0-5]\d):([0-5]\d)\.(\d{2})$/.exec(value.trim());
+                    if (!match) return null;
+
+                    const [, h, m, s, cs] = match;
+                    return {
+                        ms: ((Number(h) * 60 + Number(m)) * 60 + Number(s)) * 1000
+                            + Number(cs) * 10,
+                        vtt: `${h.padStart(2, '0')}:${m}:${s}.${cs}0`,
+                    };
+                }
+
+                const cues = [];
+
+                for (const line of ass.split(/\r?\n/)) {
+                    const dialogue = /^\s*Dialogue:\s*(.*)$/i.exec(line);
+                    if (!dialogue) continue;
+
+                    const fields = dialogue[1].split(',');
+                    if (fields.length < 10) continue;
+
+                    const start = parseTime(fields[1]);
+                    const end = parseTime(fields[2]);
+                    if (!start || !end || end.ms <= start.ms) continue;
+
+                    const rawText = fields.slice(9).join(',');
+                    if (/\{[^}]*\\p[1-9]\d*[^}]*\}/i.test(rawText)) continue;
+
+                    const text = rawText
+                        .replace(/\{[^}]*\}/g, '')
+                        .replace(/\\[Nn]/g, '\n')
+                        .replace(/\\h/g, '\u00a0')
+                        .replace(/&/g, '&amp;')
+                        .replace(/</g, '&lt;')
+                        .replace(/>/g, '&gt;')
+                        .split('\n')
+                        .filter(line => line.trim())
+                        .join('\n');
+
+                    if (text) {
+                        cues.push({ start: start.ms, body: `${start.vtt} --> ${end.vtt}\n${text}` });
+                    }
+                }
+
+                cues.sort((a, b) => a.start - b.start);
+                return `WEBVTT\n\n${cues.map(cue => cue.body).join('\n\n')}`;
+            }
+
+            async function loadSubtitles() {
+                if (video.querySelector('track')) return;
+
+                const sidecarUrl = video.dataset.subtitleUrl;
+                if (sidecarUrl) {
+                    if (!/\.srt$/i.test(new URL(sidecarUrl, location.href).pathname)) {
+                        throw new Error('Expected a .vtt or .srt subtitle file.');
+                    }
+
+                    const response = await fetch(sidecarUrl);
+                    if (!response.ok) {
+                        throw new Error(`Subtitle request failed (${response.status}).`);
+                    }
+
+                    addVttTrack(srtToVtt(await response.text()), {
+                        label: 'English',
+                        language: 'en',
+                        enabled: true,
+                    });
+                    return;
+                }
+
+                const { Input, ALL_FORMATS, UrlSource } = await import(
+                    'https://cdn.jsdelivr.net/npm/@kenzuya/mediabunny@1.28.8/+esm'
+                );
+
+                const input = new Input({
+                    formats: ALL_FORMATS,
+                    source: new UrlSource(video.src),
+                });
+
+                try {
+                    const subtitleTracks = (await input.getTracks())
+                        .filter(track => track.isSubtitleTrack());
+
+                    console.log('Found subtitle tracks:', subtitleTracks);
+
+                    for (const [index, track] of subtitleTracks.entries()) {
+                        try {
+                            const isAss = track.codec === 'ass' || track.internalCodecId === 'S_TEXT/ASS';
+
+                            const vtt = isAss
+                                ? assToVtt(await track.exportToText())
+                                : await track.exportToText('webvtt');
+
+                            if (!/^﻿?WEBVTT(?:\s|$)/.test(vtt) || !vtt.includes(' --> ')) {
+                                console.warn('No usable WebVTT cues', {
+                                    id: track.id,
+                                    codec: track.codec,
+                                    containerCodec: track.internalCodecId,
+                                    language: track.languageCode,
+                                    outputStart: vtt.slice(0, 100),
+                                });
+                                continue;
+                            }
+
+                            const language = track.languageCode || 'und';
+                            addVttTrack(vtt, {
+                                language,
+                                label: track.name || (
+                                    language === 'und'
+                                        ? `Subtitle ${index + 1}`
+                                        : `${language} (${index + 1})`
+                                ),
+                            });
+                        } catch (error) {
+                            console.warn(`Could not read subtitle track ${track.id}`, error);
+                        }
+                    }
+                } finally {
+                    input.dispose();
+                }
+            }
+
+            loadSubtitles().catch(error => {
+                console.warn('Could not load subtitles:', error);
+            });
+        </script>

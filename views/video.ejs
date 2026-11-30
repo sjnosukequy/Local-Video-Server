@@ -1,10 +1,18 @@
 <%- include('header.ejs') -%>
 
-<video controls autoplay style="width:98vw; height: 97vh;">
-    <% if (subtitleName) { %>
-        <track src="/video/<%= subtitleName %>" kind="subtitles" srclang="en" label="English" default>
+<video
+id="movie"
+src="/video/<%= videoName %>"
+data-subtitles-api="<%= subtitlesApiUrl %>"
+controls 
+autoplay 
+style="width:98vw; height: 97vh;">
+    <% if (subtitleUrl) { %>
+        <track src="<%= subtitleUrl %>" kind="subtitles" srclang="en" label="Local" default>
     <% } %>
     
-    <source src="/video/<%= videoName %>">
+    <!-- <source src="/video/<%= videoName %>"> -->
     Your TV does not support video playback.
 </video>
+
+<script type="module" src="/scripts/clientVideo.js"></script>

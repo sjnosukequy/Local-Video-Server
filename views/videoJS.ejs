@@ -1,0 +1,20 @@
+<%- include('header.ejs') -%>
+
+<video-player>
+    <video-neutral-skin
+        style="display: block; width:98vw; height: 97vh; --media-controls-before-start: visible;">
+        <video
+        id="movie"
+        src="/video/<%= videoName %>"
+        data-subtitles-api="<%= subtitlesApiUrl %>"
+        playsinline>
+            <% if (subtitleUrl) { %>
+                <track src="<%= subtitleUrl %>" kind="subtitles" srclang="en" label="Local" default>
+            <% } %>
+            <a href="https://videojs.org/help">Your TV does not support video playback.</a>
+        </video>
+    </video-neutral-skin>
+</video-player>
+
+<script type="module" src="/dist/player.js"></script>
+<script type="module" src="/scripts/clientVideo.js"></script>

@@ -1,4 +1,9 @@
 {
     "Port": 80,
-    "VideoDirectory": "videos"
+    "VideoDirectory": "videos",
+    "FfmpegBinDirectory": "utils/ffmpeg/win/bin",
+    "EnableDownloadUI": false,
+    "EnableVideoJS": true,
+    "AllowFEHost": "localhost, 192.168.*.*",
+    "SubtitleSortOrder": "vie, eng"
 }

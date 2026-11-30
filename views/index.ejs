@@ -19,6 +19,7 @@
   <% }); %>
 </ul>
 
+<% if (FE_INDEX_SETTINGS.enableDownloadUI) { %>
 <h2>Download</h2>
 
 <ul id="downloadList">
@@ -28,6 +29,7 @@
     </li>
   <% }); %>
 </ul>
+<% } %>
 
 <script>
   const searchInput = document.getElementById('videoSearch');

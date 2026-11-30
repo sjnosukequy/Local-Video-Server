@@ -3,14 +3,19 @@
   "version": "1.0.0",
   "main": "index.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "build:client": "esbuild utils/videoJS/player.ts --bundle --format=esm --outfile=public/dist/player.js",
+    "watch:client": "esbuild utils/videoJS/player.ts --bundle --format=esm --outfile=public/dist/player.js --watch"
   },
   "author": "",
   "license": "ISC",
   "description": "",
   "dependencies": {
+    "@videojs/html": "^10.7.0",
     "ejs": "^5.0.2",
-    "express": "^5.2.1",
-    "subtitle-converter": "^3.0.12"
+    "express": "^5.2.1"
+  },
+  "devDependencies": {
+    "esbuild": "^0.28.2"
   }
 }
