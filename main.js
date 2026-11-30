@@ -206,7 +206,9 @@ function sendVtt(res, vtt) {
   res.type("text/vtt").send(vtt);
 }
 
-app.get('/scripts/:filename', (req, res) => {
+// ROUTES
+
+function authorizeHost(req, res, next) {
   // 1. Host Verification with Wildcard Support (ALLOW_FE_HOST)
   const requestHost = req.headers.host.split(':')[0];
 
@@ -235,8 +237,13 @@ app.get('/scripts/:filename', (req, res) => {
       return res.status(403).send('Forbidden: Unauthorized Host');
     }
   }
+  next();
+}
 
-  // 2. Path Traversal Security
+app.use(authorizeHost);
+
+app.get('/scripts/:filename', (req, res) => {
+  // Path Traversal Security
   // path.basename removes any directory paths (e.g., "../../etc/passwd" becomes "passwd")
   const filename = req.params.filename;
   const safeFilename = path.basename(filename);
